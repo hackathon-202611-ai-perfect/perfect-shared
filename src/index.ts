@@ -90,12 +90,14 @@ export interface PlayerState {
   dir: Direction;
   moving: boolean;
   zone: ZoneKind;
+  role?: string; // 직급 (member | lead | admin)
 }
 
 export interface JoinRequest {
   mapId: string;
   nickname: string;
   appearance: Appearance;
+  role?: string; // 직급 (member | lead | admin)
 }
 
 export type JoinAck =
