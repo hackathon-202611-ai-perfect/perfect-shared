@@ -113,6 +113,11 @@ export interface MovedPayload extends MovePayload {
   id: string;
 }
 
+// ───────────────────────── 회의실 LiveKit ─────────────────────────
+export type MeetingTokenAck =
+  | { ok: true; url: string; token: string; room: string; identity: string }
+  | { ok: false; error: string };
+
 // ───────────────────────── 채팅 ─────────────────────────
 export interface ChatMessage {
   id: number;
@@ -133,6 +138,7 @@ export interface ClientToServerEvents {
   'player:zone': (zone: ZoneKind) => void;
   'room:leave': () => void;
   'chat:send': (p: ChatSendPayload | string) => void;
+  'meeting:token': (ack: (res: MeetingTokenAck) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -158,6 +164,9 @@ export const tileAt = (map: Pick<OfficeMap, 'width' | 'height' | 'tiles'>, x: nu
   x < 0 || y < 0 || x >= map.width || y >= map.height ? 'void' : map.tiles[y * map.width + x];
 
 export const isSolid = (kind: TileKind) => SOLID_TILES.has(kind);
+
+/** LiveKit 룸 이름: mapId → "meeting-{mapId}" */
+export const meetingRoomName = (mapId: string) => `meeting-${mapId}`;
 
 /** 셀의 회전 값 (범위 밖·회전 불가 타일·값 없음 → 0) */
 export const rotationAt = (map: Pick<OfficeMap, 'width' | 'height' | 'tiles' | 'rotations'>, x: number, y: number): Rotation => {

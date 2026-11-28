@@ -41,6 +41,7 @@ npm run typecheck
 | 맵 | `TileKind`, `OfficeMap`, `MapSummary`, `MapInput`, `Rotation`, `ROTATABLE_TILES`, `SOLID_TILES`, 크기 제한 |
 | 아바타 | `Appearance`, `HairStyle`, `Accessory`, `DEFAULT_APPEARANCE`, `Profile` |
 | 실시간 | `PlayerState`, `ClientToServerEvents`, `ServerToClientEvents`(map:updated, map:deleted 포함), 페이로드 타입 |
+| 회의실 | `MeetingTokenAck`, `meeting:token` 이벤트, `meetingRoomName` 헬퍼 |
 | 유틸 | `tileAt`, `rotationAt`, `isSolid`, `validateMapInput`, `INVISIBLE_CHARS`(이름·닉네임에 금지된 제어·서식 문자) |
 
 변경 규칙: 새 필드는 optional로 추가(하위 호환). 깨지는 변경은 server·client 후속 작업과 함께 진행하고, 양쪽 담당자의 리뷰를 받습니다.
