@@ -106,6 +106,7 @@ export interface PlayerState {
   moving: boolean;
   zone: ZoneKind;
   sit?: SitInfo;
+  screenFrame?: string; // base64 JPEG 썸네일
 }
 
 /** 앉기 상태. desk 그리드 좌표 + 의자 픽셀 좌표 + 바라보는 방향 */
@@ -138,6 +139,16 @@ export interface MovedPayload extends MovePayload {
   id: string;
 }
 
+// ───────────────────────── 화면 공유 썸네일 ─────────────────────────
+export interface ScreenFramePayload {
+  frame: string; // base64 JPEG (썸네일)
+}
+
+export interface PlayerScreenPayload {
+  id: string;
+  frame: string | null; // base64 JPEG 썸네일, null = 공유 중지
+}
+
 // ───────────────────────── 회의실 LiveKit ─────────────────────────
 export type MeetingTokenAck =
   | { ok: true; url: string; token: string; room: string; identity: string }
@@ -165,6 +176,8 @@ export interface ClientToServerEvents {
   'room:leave': () => void;
   'chat:send': (p: ChatSendPayload | string) => void;
   'meeting:token': (ack: (res: MeetingTokenAck) => void) => void;
+  'screen:frame': (p: ScreenFramePayload) => void;
+  'screen:stop': () => void;
 }
 
 export interface ServerToClientEvents {
@@ -176,6 +189,7 @@ export interface ServerToClientEvents {
   'map:updated': (map: OfficeMap) => void; // 에디터에서 저장 시 접속자에게 푸시
   'map:deleted': (p: { mapId: string }) => void; // 접속 중인 맵이 삭제됨. 서버는 이후 방에서 내보냄
   'chat:message': (m: ChatMessage) => void;
+  'player:screen': (p: PlayerScreenPayload) => void;
 }
 
 // ───────────────────────── REST ─────────────────────────
@@ -221,4 +235,133 @@ export function validateMapInput(input: unknown): string | null {
   }
   if (!m.tiles.some((t) => t === 'spawn' || t === 'floor' || t === 'meeting' || t === 'restroom')) return '걸을 수 있는 칸이 최소 1개 필요합니다';
   return null;
+}
+
+// ───────────────────────── 데일리 리포트 ─────────────────────────
+
+/** 클라이언트가 서버로 보내는 활동 이벤트 종류 */
+export type ClientEventType =
+  | 'task_viewed'        // 업무 카드를 열어본 시점
+  | 'file_downloaded'    // 첨부파일 다운로드
+  | 'presence_changed'   // 상태(근무/자리비움 등) 전환
+  | 'meeting_joined'     // 회의실 입장
+  | 'meeting_left'       // 회의실 퇴장
+  | 'check_in';          // 출근(오피스 접속) 시점
+
+/** 사용자의 현재 상태 */
+export type PresenceState =
+  | 'working'    // 근무 중
+  | 'away'       // 자리비움
+  | 'meeting'    // 회의 중
+  | 'restroom';  // 화장실
+
+/** 클라이언트 → 서버 활동 이벤트 입력 */
+export interface ClientEventInput {
+  type: ClientEventType;
+  payload?: {
+    taskId?: string;      // task_viewed 시 대상 태스크
+    fileName?: string;    // file_downloaded 시 파일명
+    state?: PresenceState; // presence_changed 시 전환된 상태
+    mapId?: string;       // 이벤트가 발생한 맵
+  };
+}
+
+/** 하루 업무 통계 수치 */
+export interface DailyReportStats {
+  /** 오늘 배정받은 태스크 수 */
+  assignedToday: number;
+  /** 오늘 완료한 태스크 수 */
+  completedToday: number;
+  /** 현재 진행 중인 태스크 수 */
+  inProgress: number;
+  /** 기한이 지난 미완료 태스크 수 */
+  overdue: number;
+  /** 오늘 반려한 태스크 수 */
+  rejected: number;
+  /** 배정→완료 평균 소요 시간(시간). 완료 건이 없으면 null */
+  avgLeadTimeHours: number | null;
+  /** 자리비움 누적 시간(분) */
+  awayMinutes: number;
+  /** 회의 누적 시간(분) */
+  meetingMinutes: number;
+  /** 배정 후 첫 열람까지 평균 대기 시간(분). 열람 건이 없으면 null */
+  firstViewDelayMinutes: number | null;
+}
+
+/** 리포트에 포함되는 개별 항목 (완료/진행중/내일 각각) */
+export interface DailyReportItem {
+  /** 연결된 태스크 ID (태스크 기반 항목인 경우) */
+  taskId?: string;
+  /** 항목 제목 */
+  title: string;
+  /** LLM이 생성한 한줄 요약 또는 메모 */
+  note: string;
+}
+
+/** 퇴근 시 자동 생성되는 데일리 리포트 */
+export interface DailyReport {
+  id: string;
+  /** 리포트 대상 멤버 ID */
+  memberId: string;
+  /** 멤버 이름 (조회 편의) */
+  memberName: string;
+  /** 리포트 기준 날짜 (YYYY-MM-DD, KST) */
+  date: string;
+  /** LLM이 생성한 3줄 요약 */
+  lines: {
+    /** 오늘 완료한 일 */
+    completed: string;
+    /** 진행 중 / 병목 */
+    blockers: string;
+    /** 내일 우선 업무 */
+    tomorrow: string;
+  };
+  /** 완료 항목 목록 */
+  completed: DailyReportItem[];
+  /** 진행 중 항목 목록 */
+  inProgress: DailyReportItem[];
+  /** 내일 예정 항목 목록 */
+  tomorrow: DailyReportItem[];
+  /** 하루 통계 */
+  stats: DailyReportStats;
+  /** 리포트 생성 방식: LLM 요약 또는 규칙 기반 폴백 */
+  generatedBy: 'llm' | 'rule';
+  /** 리포트 생성 시각 (ISO) */
+  generatedAt: string;
+}
+
+/** 기여도 요약의 한 행 (멤버 1명분) */
+export interface ContributionRow {
+  memberId: string;
+  memberName: string;
+  teamId: string;
+  role: string;
+  /** 기간 내 완료 태스크 수 */
+  completed: number;
+  /** 기간 내 배정받은 태스크 수 */
+  assigned: number;
+  /** 기간 내 반려 태스크 수 */
+  rejected: number;
+  /** 배정→완료 평균 소요 시간(시간). 완료 건이 없으면 null */
+  avgLeadTimeHours: number | null;
+  /** 자리비움 누적 시간(분) */
+  awayMinutes: number;
+  /** 회의 누적 시간(분) */
+  meetingMinutes: number;
+  /** 리포트가 생성된 근무일 수 */
+  reportDays: number;
+}
+
+/** 팀/전체 기여도 요약 */
+export interface ContributionSummary {
+  /** 집계 시작일 (YYYY-MM-DD) */
+  from: string;
+  /** 집계 종료일 (YYYY-MM-DD) */
+  to: string;
+  /** 팀 필터. null이면 전체 */
+  teamId: string | null;
+  /** 멤버별 기여도 행 */
+  rows: ContributionRow[];
+  /** 요약 생성 시각 (ISO) */
+  generatedAt: string;
 }
