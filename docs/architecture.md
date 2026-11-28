@@ -20,6 +20,7 @@ Browser (React + Phaser)                Server (Express + Socket.io)          St
 | C→S | `player:move` | 위치·방향·이동 여부. 서버가 맵 범위로 clamp, 30Hz 초과 무시 |
 | C→S | `player:zone` | 구역 변경 시에만 (`meeting` / `desk` / `null`) |
 | C→S | `room:leave` | 퇴장 (disconnect도 동일 처리) |
+| C→S | `meeting:token` (ack) | 회의실 LiveKit 토큰 요청. ack = `MeetingTokenAck` |
 | S→C | `player:joined` / `player:moved` / `player:zone` / `player:left` | 같은 방 방송 |
 | S→C | `map:updated` | 에디터 저장 시 접속자에게 즉시 반영 (서버가 먼저 접속자 좌표를 새 맵에 맞춤) |
 | S→C | `map:deleted` | 접속 중인 맵이 삭제됨 → 클라이언트는 삭제 안내 화면, 서버는 방 정리 |
