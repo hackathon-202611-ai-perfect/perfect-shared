@@ -14,15 +14,20 @@ export type TileKind =
   | 'meeting' // 회의실 바닥(구역). 이동 가능. 연결된 meeting 셀 묶음 = 회의실 1개
   | 'desk'    // 개인 책상, 이동 불가. 인접한 바닥 셀이 그 책상의 "자리 구역"
   | 'plant'   // 장식, 이동 불가
-  | 'spawn';  // 입장 지점(바닥 취급). 여러 개면 랜덤
+  | 'spawn'   // 입장 지점(바닥 취급). 여러 개면 랜덤
+  | 'partition_cross' // 십자 칸막이(+), 이동 불가, 회전 불가
+  | 'partition_line'  // 일자 칸막이(ㅡ), 이동 불가, 회전 가능
+  | 'restroom'        // 화장실 바닥(구역). 이동 가능. 연결된 restroom 셀 묶음 = 화장실 1개
+  | 'toilet'          // 변기. 이동 불가. 화장실 안에 배치
+  | 'sink';           // 세면대. 이동 불가. 화장실 안에 배치
 
-export const SOLID_TILES: ReadonlySet<TileKind> = new Set(['void', 'wall', 'desk', 'plant']);
+export const SOLID_TILES: ReadonlySet<TileKind> = new Set(['void', 'wall', 'desk', 'plant', 'partition_cross', 'partition_line', 'toilet', 'sink']);
 
 /** 시계 방향 90° 단위 회전. 0 = 기본(책상: 모니터가 위쪽, 앉는 자리가 아래쪽) */
 export type Rotation = 0 | 1 | 2 | 3;
 
 /** 회전이 의미 있는(모양이 방향을 가지는) 타일. 그 외 타일의 회전 값은 항상 0으로 취급 */
-export const ROTATABLE_TILES: ReadonlySet<TileKind> = new Set(['desk']);
+export const ROTATABLE_TILES: ReadonlySet<TileKind> = new Set(['desk', 'partition_line']);
 
 export const MAP_MIN_SIZE = 10;
 export const MAP_MAX_SIZE = 60;
@@ -46,16 +51,17 @@ export type MapSummary = Pick<OfficeMap, 'id' | 'name' | 'width' | 'height' | 'u
 export type MapInput = Pick<OfficeMap, 'name' | 'width' | 'height' | 'tiles' | 'rotations'>;
 
 // ───────────────────────── 아바타 ─────────────────────────
-export type HairStyle = 'short' | 'long' | 'bob' | 'spiky' | 'bald';
-export type Accessory = 'none' | 'glasses' | 'headset' | 'cap';
+export type HairStyle = 'short' | 'long' | 'bob' | 'spiky' | 'bald' | 'twintail' | 'afro' | 'mohawk';
+export type Accessory = 'none' | 'glasses' | 'headset' | 'cap' | 'crown' | 'bunny' | 'halo' | 'devil';
 
 export interface Appearance {
-  skin: string;      // hex, 예 '#f2c9a0'
+  skin: string;        // hex, 예 '#f2c9a0'
   hairStyle: HairStyle;
-  hairColor: string; // hex
-  top: string;       // 상의 hex
-  bottom: string;    // 하의 hex
+  hairColor: string;   // hex
+  top: string;         // 상의 hex
+  bottom: string;      // 하의 hex
   accessory: Accessory;
+  shoeColor?: string;  // hex, 없으면 기본 검정
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -65,6 +71,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   top: '#4f7cff',
   bottom: '#2d3142',
   accessory: 'none',
+  shoeColor: '#2a2433',
 };
 
 export const NICKNAME_MAX = 12;
@@ -77,7 +84,7 @@ export interface Profile {
 
 // ───────────────────────── 플레이어 / 실시간 ─────────────────────────
 export type Direction = 'down' | 'left' | 'right' | 'up';
-export type ZoneKind = 'meeting' | 'desk' | null;
+export type ZoneKind = 'meeting' | 'desk' | 'restroom' | null;
 
 export interface PlayerState {
   id: string; // socket.id
@@ -111,6 +118,11 @@ export interface MovedPayload extends MovePayload {
   id: string;
 }
 
+// ───────────────────────── 회의실 LiveKit ─────────────────────────
+export type MeetingTokenAck =
+  | { ok: true; url: string; token: string; room: string; identity: string }
+  | { ok: false; error: string };
+
 // ───────────────────────── 채팅 ─────────────────────────
 export interface ChatMessage {
   id: number;
@@ -131,6 +143,7 @@ export interface ClientToServerEvents {
   'player:zone': (zone: ZoneKind) => void;
   'room:leave': () => void;
   'chat:send': (p: ChatSendPayload | string) => void;
+  'meeting:token': (ack: (res: MeetingTokenAck) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -157,6 +170,9 @@ export const tileAt = (map: Pick<OfficeMap, 'width' | 'height' | 'tiles'>, x: nu
 
 export const isSolid = (kind: TileKind) => SOLID_TILES.has(kind);
 
+/** LiveKit 룸 이름: mapId → "meeting-{mapId}" */
+export const meetingRoomName = (mapId: string) => `meeting-${mapId}`;
+
 /** 셀의 회전 값 (범위 밖·회전 불가 타일·값 없음 → 0) */
 export const rotationAt = (map: Pick<OfficeMap, 'width' | 'height' | 'tiles' | 'rotations'>, x: number, y: number): Rotation => {
   if (!ROTATABLE_TILES.has(tileAt(map, x, y))) return 0;
@@ -175,12 +191,12 @@ export function validateMapInput(input: unknown): string | null {
   const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= MAP_MIN_SIZE && (n as number) <= MAP_MAX_SIZE;
   if (!ok(m.width) || !ok(m.height)) return `맵 크기는 ${MAP_MIN_SIZE}~${MAP_MAX_SIZE} 칸이어야 합니다`;
   if (!Array.isArray(m.tiles) || m.tiles.length !== m.width! * m.height!) return '타일 개수가 크기와 맞지 않습니다';
-  const kinds: TileKind[] = ['void', 'floor', 'wall', 'meeting', 'desk', 'plant', 'spawn'];
+  const kinds: TileKind[] = ['void', 'floor', 'wall', 'meeting', 'desk', 'plant', 'spawn', 'partition_cross', 'partition_line', 'restroom', 'toilet', 'sink'];
   if (m.tiles.some((t) => !kinds.includes(t))) return '알 수 없는 타일이 있습니다';
   if (m.rotations !== undefined) {
     if (!Array.isArray(m.rotations) || m.rotations.length !== m.tiles.length) return '회전 정보 개수가 타일 개수와 맞지 않습니다';
     if (m.rotations.some((r) => r !== 0 && r !== 1 && r !== 2 && r !== 3)) return '회전 값은 0~3 이어야 합니다';
   }
-  if (!m.tiles.some((t) => t === 'spawn' || t === 'floor' || t === 'meeting')) return '걸을 수 있는 칸이 최소 1개 필요합니다';
+  if (!m.tiles.some((t) => t === 'spawn' || t === 'floor' || t === 'meeting' || t === 'restroom')) return '걸을 수 있는 칸이 최소 1개 필요합니다';
   return null;
 }
