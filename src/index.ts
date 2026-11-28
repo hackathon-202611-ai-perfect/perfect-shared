@@ -52,7 +52,11 @@ export type MapInput = Pick<OfficeMap, 'name' | 'width' | 'height' | 'tiles' | '
 
 // ───────────────────────── 아바타 ─────────────────────────
 export type HairStyle = 'short' | 'long' | 'bob' | 'spiky' | 'bald' | 'twintail' | 'afro' | 'mohawk';
-export type Accessory = 'none' | 'glasses' | 'headset' | 'cap' | 'crown' | 'bunny' | 'halo' | 'devil';
+export type EyeAccessory = 'none' | 'glasses' | 'sunglasses' | 'monocle' | 'sparkling_eyes';
+export type HeadAccessory = 'none' | 'headset' | 'cap' | 'crown' | 'bunny' | 'halo' | 'devil';
+export type NeckAccessory = 'none' | 'necklace' | 'diamond_necklace' | 'gold_necklace';
+/** @deprecated 하위 호환용. 새 코드에서는 EyeAccessory | HeadAccessory | NeckAccessory 사용 */
+export type Accessory = EyeAccessory | HeadAccessory | NeckAccessory;
 
 export interface Appearance {
   skin: string;        // hex, 예 '#f2c9a0'
@@ -60,7 +64,11 @@ export interface Appearance {
   hairColor: string;   // hex
   top: string;         // 상의 hex
   bottom: string;      // 하의 hex
-  accessory: Accessory;
+  eyeAccessory: EyeAccessory;
+  headAccessory: HeadAccessory;
+  neckAccessory: NeckAccessory;
+  /** @deprecated 하위 호환용. 새 코드에서는 eyeAccessory/headAccessory/neckAccessory 사용 */
+  accessory?: Accessory;
   shoeColor?: string;  // hex, 없으면 기본 검정
 }
 
@@ -70,7 +78,9 @@ export const DEFAULT_APPEARANCE: Appearance = {
   hairColor: '#3b2a20',
   top: '#4f7cff',
   bottom: '#2d3142',
-  accessory: 'none',
+  eyeAccessory: 'none',
+  headAccessory: 'none',
+  neckAccessory: 'none',
   shoeColor: '#2a2433',
 };
 
