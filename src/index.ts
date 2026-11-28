@@ -14,15 +14,17 @@ export type TileKind =
   | 'meeting' // 회의실 바닥(구역). 이동 가능. 연결된 meeting 셀 묶음 = 회의실 1개
   | 'desk'    // 개인 책상, 이동 불가. 인접한 바닥 셀이 그 책상의 "자리 구역"
   | 'plant'   // 장식, 이동 불가
-  | 'spawn';  // 입장 지점(바닥 취급). 여러 개면 랜덤
+  | 'spawn'   // 입장 지점(바닥 취급). 여러 개면 랜덤
+  | 'partition_cross' // 십자 칸막이(+), 이동 불가, 회전 불가
+  | 'partition_line'; // 일자 칸막이(ㅡ), 이동 불가, 회전 가능
 
-export const SOLID_TILES: ReadonlySet<TileKind> = new Set(['void', 'wall', 'desk', 'plant']);
+export const SOLID_TILES: ReadonlySet<TileKind> = new Set(['void', 'wall', 'desk', 'plant', 'partition_cross', 'partition_line']);
 
 /** 시계 방향 90° 단위 회전. 0 = 기본(책상: 모니터가 위쪽, 앉는 자리가 아래쪽) */
 export type Rotation = 0 | 1 | 2 | 3;
 
 /** 회전이 의미 있는(모양이 방향을 가지는) 타일. 그 외 타일의 회전 값은 항상 0으로 취급 */
-export const ROTATABLE_TILES: ReadonlySet<TileKind> = new Set(['desk']);
+export const ROTATABLE_TILES: ReadonlySet<TileKind> = new Set(['desk', 'partition_line']);
 
 export const MAP_MIN_SIZE = 10;
 export const MAP_MAX_SIZE = 60;
@@ -186,7 +188,7 @@ export function validateMapInput(input: unknown): string | null {
   const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= MAP_MIN_SIZE && (n as number) <= MAP_MAX_SIZE;
   if (!ok(m.width) || !ok(m.height)) return `맵 크기는 ${MAP_MIN_SIZE}~${MAP_MAX_SIZE} 칸이어야 합니다`;
   if (!Array.isArray(m.tiles) || m.tiles.length !== m.width! * m.height!) return '타일 개수가 크기와 맞지 않습니다';
-  const kinds: TileKind[] = ['void', 'floor', 'wall', 'meeting', 'desk', 'plant', 'spawn'];
+  const kinds: TileKind[] = ['void', 'floor', 'wall', 'meeting', 'desk', 'plant', 'spawn', 'partition_cross', 'partition_line'];
   if (m.tiles.some((t) => !kinds.includes(t))) return '알 수 없는 타일이 있습니다';
   if (m.rotations !== undefined) {
     if (!Array.isArray(m.rotations) || m.rotations.length !== m.tiles.length) return '회전 정보 개수가 타일 개수와 맞지 않습니다';
