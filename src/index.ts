@@ -97,7 +97,7 @@ export interface JoinRequest {
 }
 
 export type JoinAck =
-  | { ok: true; self: PlayerState; players: PlayerState[]; map: OfficeMap }
+  | { ok: true; self: PlayerState; players: PlayerState[]; map: OfficeMap; recentMessages?: ChatMessage[] }
   | { ok: false; error: string };
 
 export interface MovePayload {
@@ -111,12 +111,26 @@ export interface MovedPayload extends MovePayload {
   id: string;
 }
 
+// ───────────────────────── 채팅 ─────────────────────────
+export interface ChatMessage {
+  id: number;
+  userId: number | null;
+  nickname: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface ChatSendPayload {
+  content: string;
+}
+
 /** Socket.io 이벤트 이름과 페이로드 */
 export interface ClientToServerEvents {
   'room:join': (req: JoinRequest, ack: (res: JoinAck) => void) => void;
   'player:move': (p: MovePayload) => void; // 클라는 최대 15Hz로 전송
   'player:zone': (zone: ZoneKind) => void;
   'room:leave': () => void;
+  'chat:send': (p: ChatSendPayload | string) => void;
 }
 
 export interface ServerToClientEvents {
@@ -126,6 +140,7 @@ export interface ServerToClientEvents {
   'player:left': (p: { id: string }) => void;
   'map:updated': (map: OfficeMap) => void; // 에디터에서 저장 시 접속자에게 푸시
   'map:deleted': (p: { mapId: string }) => void; // 접속 중인 맵이 삭제됨. 서버는 이후 방에서 내보냄
+  'chat:message': (m: ChatMessage) => void;
 }
 
 // ───────────────────────── REST ─────────────────────────
