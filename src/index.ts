@@ -95,6 +95,16 @@ export interface PlayerState {
   dir: Direction;
   moving: boolean;
   zone: ZoneKind;
+  sit?: SitInfo;
+}
+
+/** 앉기 상태. desk 그리드 좌표 + 의자 픽셀 좌표 + 바라보는 방향 */
+export interface SitInfo {
+  deskGx: number;
+  deskGy: number;
+  seatX: number;
+  seatY: number;
+  dir: Direction;
 }
 
 export interface JoinRequest {
@@ -141,6 +151,7 @@ export interface ClientToServerEvents {
   'room:join': (req: JoinRequest, ack: (res: JoinAck) => void) => void;
   'player:move': (p: MovePayload) => void; // 클라는 최대 15Hz로 전송
   'player:zone': (zone: ZoneKind) => void;
+  'player:sit': (info: SitInfo | null, ack: (ok: boolean) => void) => void;
   'room:leave': () => void;
   'chat:send': (p: ChatSendPayload | string) => void;
   'meeting:token': (ack: (res: MeetingTokenAck) => void) => void;
@@ -150,6 +161,7 @@ export interface ServerToClientEvents {
   'player:joined': (p: PlayerState) => void;
   'player:moved': (p: MovedPayload) => void;
   'player:zone': (p: { id: string; zone: ZoneKind }) => void;
+  'player:sit': (p: { id: string; sit: SitInfo | null }) => void;
   'player:left': (p: { id: string }) => void;
   'map:updated': (map: OfficeMap) => void; // 에디터에서 저장 시 접속자에게 푸시
   'map:deleted': (p: { mapId: string }) => void; // 접속 중인 맵이 삭제됨. 서버는 이후 방에서 내보냄
