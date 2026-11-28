@@ -1,0 +1,23 @@
+name: Trigger Downstream Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  trigger:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger server deploy
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.DEPLOY_PAT }}
+          repository: hackathon-202611-ai-perfect/perfect-server
+          event-type: shared-updated
+
+      - name: Trigger client deploy
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.DEPLOY_PAT }}
+          repository: hackathon-202611-ai-perfect/perfect-client
+          event-type: shared-updated
