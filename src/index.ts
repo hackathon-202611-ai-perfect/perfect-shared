@@ -106,7 +106,7 @@ export interface PlayerState {
   moving: boolean;
   zone: ZoneKind;
   sit?: SitInfo;
-  activity?: ScreenActivity;
+  screenFrame?: string; // base64 JPEG 썸네일
 }
 
 /** 앉기 상태. desk 그리드 좌표 + 의자 픽셀 좌표 + 바라보는 방향 */
@@ -139,19 +139,14 @@ export interface MovedPayload extends MovePayload {
   id: string;
 }
 
-// ───────────────────────── 화면 활동 감지 ─────────────────────────
-export interface ScreenActivity {
-  label: string;
-  detectedAt: string; // ISO
-}
-
+// ───────────────────────── 화면 공유 썸네일 ─────────────────────────
 export interface ScreenFramePayload {
-  frame: string; // base64 JPEG
+  frame: string; // base64 JPEG (썸네일)
 }
 
-export interface PlayerActivityPayload {
+export interface PlayerScreenPayload {
   id: string;
-  activity: ScreenActivity | null;
+  frame: string | null; // base64 JPEG 썸네일, null = 공유 중지
 }
 
 // ───────────────────────── 회의실 LiveKit ─────────────────────────
@@ -182,6 +177,7 @@ export interface ClientToServerEvents {
   'chat:send': (p: ChatSendPayload | string) => void;
   'meeting:token': (ack: (res: MeetingTokenAck) => void) => void;
   'screen:frame': (p: ScreenFramePayload) => void;
+  'screen:stop': () => void;
 }
 
 export interface ServerToClientEvents {
@@ -193,7 +189,7 @@ export interface ServerToClientEvents {
   'map:updated': (map: OfficeMap) => void; // 에디터에서 저장 시 접속자에게 푸시
   'map:deleted': (p: { mapId: string }) => void; // 접속 중인 맵이 삭제됨. 서버는 이후 방에서 내보냄
   'chat:message': (m: ChatMessage) => void;
-  'player:activity': (p: PlayerActivityPayload) => void;
+  'player:screen': (p: PlayerScreenPayload) => void;
 }
 
 // ───────────────────────── REST ─────────────────────────
