@@ -46,16 +46,17 @@ export type MapSummary = Pick<OfficeMap, 'id' | 'name' | 'width' | 'height' | 'u
 export type MapInput = Pick<OfficeMap, 'name' | 'width' | 'height' | 'tiles' | 'rotations'>;
 
 // ───────────────────────── 아바타 ─────────────────────────
-export type HairStyle = 'short' | 'long' | 'bob' | 'spiky' | 'bald';
-export type Accessory = 'none' | 'glasses' | 'headset' | 'cap';
+export type HairStyle = 'short' | 'long' | 'bob' | 'spiky' | 'bald' | 'twintail' | 'afro' | 'mohawk';
+export type Accessory = 'none' | 'glasses' | 'headset' | 'cap' | 'crown' | 'bunny' | 'halo' | 'devil';
 
 export interface Appearance {
-  skin: string;      // hex, 예 '#f2c9a0'
+  skin: string;        // hex, 예 '#f2c9a0'
   hairStyle: HairStyle;
-  hairColor: string; // hex
-  top: string;       // 상의 hex
-  bottom: string;    // 하의 hex
+  hairColor: string;   // hex
+  top: string;         // 상의 hex
+  bottom: string;      // 하의 hex
   accessory: Accessory;
+  shoeColor?: string;  // hex, 없으면 기본 검정
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -65,6 +66,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   top: '#4f7cff',
   bottom: '#2d3142',
   accessory: 'none',
+  shoeColor: '#2a2433',
 };
 
 export const NICKNAME_MAX = 12;
